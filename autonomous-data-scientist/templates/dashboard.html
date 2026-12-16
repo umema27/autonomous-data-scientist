@@ -1,0 +1,755 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autonomous Data Scientist</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1e293b}
+.header{background:#111827;color:white;text-align:center;padding:25px}
+.header h1{margin:0;font-size:30px}
+.header p{color:#cbd5e1}
+.container{width:92%;max-width:1100px;margin:25px auto}
+.page{display:none;background:white;padding:30px;border-radius:12px;box-shadow:0 4px 15px #0001;min-height:500px}
+.page.active{display:block}
+.progress{text-align:center;font-weight:bold;margin:15px;color:#475569}
+.subtitle{color:#64748b}
+.box{background:#f8fafc;border:1px solid #e2e8f0;padding:20px;border-radius:10px;margin:15px 0}
+label{display:block;font-weight:bold;margin:10px 0 6px}
+select{width:100%;max-width:500px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:15px;margin:20px 0}
+.card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:20px}
+.card h3{margin:0 0 8px;color:#64748b;font-size:14px}
+.card strong{font-size:24px}
+.info{background:#eff6ff;border-left:5px solid #2563eb;padding:15px;margin:15px 0}
+.error{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;padding:15px;border-radius:8px;margin-bottom:20px}
+.best{background:#fff7ed;border:2px solid #fb923c;border-radius:12px;text-align:center;padding:25px;margin:20px 0}
+.best-model{font-size:27px;font-weight:bold;word-break:break-word}
+.table-container{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin:15px 0}
+th,td{border:1px solid #dbe1e8;padding:10px;text-align:center}
+th{background:#e5e7eb}
+ul{line-height:1.8}
+.navigation{display:flex;justify-content:space-between;margin-top:30px}
+button{border:0;border-radius:8px;padding:12px 22px;cursor:pointer;font-size:15px}
+.next{background:#2563eb;color:white}
+.prev{background:#64748b;color:white}
+.next:hover,.prev:hover{opacity:.85}
+.restart{background:#16a34a;color:white}
+.small{font-size:13px;color:#64748b}
+@media(max-width:700px){
+.container{width:96%}
+.page{padding:20px}
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<h1>🤖 Autonomous Data Scientist</h1>
+<p>Automated Machine Learning Analysis & Experimentation</p>
+</div>
+
+<div class="container">
+
+{% if error_message %}
+<div class="error">
+<strong>⚠️ Error:</strong> {{ error_message }}
+</div>
+{% endif %}
+
+{% if datasets and dataset_info %}
+
+<div class="progress">
+Page <span id="pageNo">1</span> of 9
+</div>
+
+
+<!-- =====================================================
+PAGE 1
+===================================================== -->
+
+<section class="page active">
+
+<h2>📂 Step 1 — Select Dataset & Target</h2>
+
+<p class="subtitle">
+Select a CSV file. The columns and target automatically update
+for the selected dataset.
+</p>
+
+<div class="box">
+
+<form method="POST" id="configForm">
+
+<label for="dataset">CSV Dataset</label>
+
+<select name="dataset"
+        id="dataset"
+        onchange="changeDataset()">
+
+{% for d in datasets %}
+<option value="{{ d }}"
+{% if d == selected_dataset %}selected{% endif %}>
+{{ d }}
+</option>
+{% endfor %}
+
+</select>
+
+
+<label for="target_column">
+Target Column
+</label>
+
+<select name="target_column"
+        id="target_column"
+        onchange="changeTarget()">
+
+{% for col in columns %}
+
+<option value="{{ col }}"
+{% if col == target_column %}selected{% endif %}>
+{{ col }}
+</option>
+
+{% endfor %}
+
+</select>
+
+<p class="small">
+Changing the dataset reloads its own columns automatically.
+</p>
+
+</form>
+
+</div>
+
+<div class="cards">
+
+<div class="card">
+<h3>Selected Dataset</h3>
+<strong>{{ selected_dataset }}</strong>
+</div>
+
+<div class="card">
+<h3>Target</h3>
+<strong>{{ target_column }}</strong>
+</div>
+
+<div class="card">
+<h3>Problem Type</h3>
+<strong>{{ problem_type }}</strong>
+</div>
+
+</div>
+
+<div class="navigation">
+<div></div>
+<button class="next" onclick="nextPage()">
+Start Analysis →
+</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 2
+===================================================== -->
+
+<section class="page">
+
+<h2>📊 Step 2 — Dataset Overview</h2>
+
+<p class="subtitle">
+Overview of {{ selected_dataset }}
+</p>
+
+<div class="cards">
+
+<div class="card">
+<h3>Rows</h3>
+<strong>{{ dataset_info.rows }}</strong>
+</div>
+
+<div class="card">
+<h3>Columns</h3>
+<strong>{{ dataset_info.columns }}</strong>
+</div>
+
+<div class="card">
+<h3>Missing Values</h3>
+<strong>{{ dataset_info.missing_values }}</strong>
+</div>
+
+<div class="card">
+<h3>Duplicate Rows</h3>
+<strong>{{ dataset_info.duplicate_rows }}</strong>
+</div>
+
+</div>
+
+<h3>Dataset Columns</h3>
+
+<ul>
+{% for col in dataset_info.column_names %}
+<li>
+<strong>{{ col }}</strong>
+—
+{{ dataset_info.data_types[col] }}
+</li>
+{% endfor %}
+</ul>
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 3
+===================================================== -->
+
+<section class="page">
+
+<h2>🎯 Step 3 — Target Detection</h2>
+
+<p class="subtitle">
+Information about the target column.
+</p>
+
+<div class="cards">
+
+<div class="card">
+<h3>Target Column</h3>
+<strong>{{ target_column }}</strong>
+</div>
+
+<div class="card">
+<h3>Problem Type</h3>
+<strong>{{ problem_type }}</strong>
+</div>
+
+<div class="card">
+<h3>Unique Values</h3>
+<strong>{{ target_info.unique_values }}</strong>
+</div>
+
+<div class="card">
+<h3>Missing Target Values</h3>
+<strong>{{ target_info.missing_values }}</strong>
+</div>
+
+</div>
+
+<div class="info">
+The target column is the value that the machine-learning models
+attempt to predict.
+</div>
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 4
+===================================================== -->
+
+<section class="page">
+
+<h2>⚙️ Step 4 — Preprocessing</h2>
+
+<p class="subtitle">
+Automatic preprocessing information.
+</p>
+
+<div class="cards">
+
+<div class="card">
+<h3>Original Rows</h3>
+<strong>
+{{ preprocessing_result.original_shape[0] }}
+</strong>
+</div>
+
+<div class="card">
+<h3>Original Features</h3>
+<strong>
+{{ preprocessing_result.original_shape[1] }}
+</strong>
+</div>
+
+<div class="card">
+<h3>Processed Features</h3>
+<strong>
+{{ preprocessing_result.processed_shape[1] }}
+</strong>
+</div>
+
+</div>
+
+<h3>Numerical Columns</h3>
+
+<ul>
+{% for col in preprocessing_result.numerical_columns %}
+<li>{{ col }}</li>
+{% else %}
+<li>No numerical columns</li>
+{% endfor %}
+</ul>
+
+<h3>Categorical Columns</h3>
+
+<ul>
+{% for col in preprocessing_result.categorical_columns %}
+<li>{{ col }}</li>
+{% else %}
+<li>No categorical columns</li>
+{% endfor %}
+</ul>
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 5
+===================================================== -->
+
+<section class="page">
+
+<h2>🤖 Step 5 — Model Training</h2>
+
+<p class="subtitle">
+Models trained automatically on the selected dataset.
+</p>
+
+{% if trained_models %}
+
+<div class="cards">
+
+{% for model in trained_models %}
+
+<div class="card">
+<h3>Model</h3>
+<strong>{{ model }}</strong>
+</div>
+
+{% endfor %}
+
+</div>
+
+<div class="info">
+Training completed successfully for the selected dataset.
+</div>
+
+{% else %}
+
+<div class="info">
+No models were successfully trained.
+</div>
+
+{% endif %}
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 6
+===================================================== -->
+
+<section class="page">
+
+<h2>📈 Step 6 — Model Evaluation</h2>
+
+<p class="subtitle">
+Performance of models on unseen test data.
+</p>
+
+{% if comparison_html %}
+
+<div class="table-container">
+{{ comparison_html|safe }}
+</div>
+
+{% else %}
+
+<div class="info">
+No evaluation results available.
+</div>
+
+{% endif %}
+
+{% if final_summary %}
+
+<div class="best">
+
+<h3>🏆 Best Performing Model</h3>
+
+<div class="best-model">
+{{ best_model }}
+</div>
+
+{% if final_summary.best_metric is not none %}
+
+<p>
+{{ final_summary.metric_name }}:
+<strong>
+{{ "%.4f"|format(final_summary.best_metric) }}
+</strong>
+</p>
+
+{% endif %}
+
+</div>
+
+{% endif %}
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 7
+===================================================== -->
+
+<section class="page">
+
+<h2>🧪 Step 7 — Automatic Experiments</h2>
+
+<p class="subtitle">
+Random Forest experiment using different numbers of trees.
+</p>
+
+{% if experiment_html %}
+
+<div class="table-container">
+{{ experiment_html|safe }}
+</div>
+
+{% else %}
+
+<div class="info">
+No experiment results available.
+</div>
+
+{% endif %}
+
+{% if best_experiment %}
+
+<div class="best">
+
+<h3>Best Experiment</h3>
+
+<div class="best-model">
+{{ best_experiment.Trees }} Trees
+</div>
+
+</div>
+
+{% endif %}
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 8
+===================================================== -->
+
+<section class="page">
+
+<h2>🔍 Step 8 — Failure Analysis</h2>
+
+<p class="subtitle">
+Analysis of prediction errors.
+</p>
+
+{% if failure_result %}
+
+<div class="cards">
+
+<div class="card">
+<h3>Incorrect Predictions</h3>
+<strong>
+{{ failure_result.incorrect_predictions }}
+</strong>
+</div>
+
+<div class="card">
+<h3>Error Rate / Error</h3>
+<strong>
+{{ "%.2f"|format(failure_result.error_rate) }}
+</strong>
+</div>
+
+<div class="card">
+<h3>Class Imbalance</h3>
+<strong>
+{% if failure_result.imbalance_detected %}
+Yes
+{% else %}
+No
+{% endif %}
+</strong>
+</div>
+
+</div>
+
+<h3>Recommendations</h3>
+
+<ul>
+
+{% for item in failure_result.recommendations %}
+<li>{{ item }}</li>
+{% endfor %}
+
+</ul>
+
+{% else %}
+
+<div class="info">
+Failure analysis is not available.
+</div>
+
+{% endif %}
+
+<div class="navigation">
+<button class="prev" onclick="previousPage()">← Previous</button>
+<button class="next" onclick="nextPage()">Next →</button>
+</div>
+
+</section>
+
+
+<!-- =====================================================
+PAGE 9
+===================================================== -->
+
+<section class="page">
+
+<h2>🏆 Step 9 — Final Report</h2>
+
+<p class="subtitle">
+Final Autonomous Data Scientist report.
+</p>
+
+{% if final_summary %}
+
+<div class="best">
+
+<h3>Recommended Model</h3>
+
+<div class="best-model">
+🏆 {{ final_summary.best_model }}
+</div>
+
+</div>
+
+<div class="cards">
+
+<div class="card">
+<h3>Dataset</h3>
+<strong>{{ final_summary.dataset }}</strong>
+</div>
+
+<div class="card">
+<h3>Target</h3>
+<strong>{{ final_summary.target }}</strong>
+</div>
+
+<div class="card">
+<h3>Problem Type</h3>
+<strong>{{ final_summary.problem_type }}</strong>
+</div>
+
+<div class="card">
+<h3>Metric</h3>
+<strong>{{ final_summary.metric_name }}</strong>
+</div>
+
+{% if final_summary.best_metric is not none %}
+
+<div class="card">
+<h3>Best Metric Value</h3>
+<strong>
+{{ "%.4f"|format(final_summary.best_metric) }}
+</strong>
+</div>
+
+{% endif %}
+
+{% if final_summary.best_experiment_trees %}
+
+<div class="card">
+<h3>Best RF Trees</h3>
+<strong>
+{{ final_summary.best_experiment_trees }}
+</strong>
+</div>
+
+{% endif %}
+
+</div>
+
+{% else %}
+
+<div class="info">
+Final report is not available.
+</div>
+
+{% endif %}
+
+<div class="navigation">
+
+<button class="prev" onclick="previousPage()">
+← Previous
+</button>
+
+<button class="restart" onclick="goFirst()">
+↻ Start Again
+</button>
+
+</div>
+
+</section>
+
+{% else %}
+
+<div class="box">
+<h2>No CSV datasets found.</h2>
+<p>
+Place your CSV files inside the
+<strong>uploads</strong> folder.
+</p>
+</div>
+
+{% endif %}
+
+</div>
+
+
+<script>
+
+let currentPage = 0;
+const pages = document.querySelectorAll(".page");
+const pageNo = document.getElementById("pageNo");
+
+
+function showPage(n){
+
+    if(!pages.length) return;
+
+    if(n < 0) n = 0;
+
+    if(n >= pages.length)
+        n = pages.length - 1;
+
+    currentPage = n;
+
+    pages.forEach(
+        p => p.classList.remove("active")
+    );
+
+    pages[currentPage].classList.add("active");
+
+    if(pageNo)
+        pageNo.textContent = currentPage + 1;
+
+    window.scrollTo({
+        top:0,
+        behavior:"smooth"
+    });
+}
+
+
+function nextPage(){
+    showPage(currentPage + 1);
+}
+
+
+function previousPage(){
+    showPage(currentPage - 1);
+}
+
+
+function goFirst(){
+    showPage(0);
+}
+
+
+/*
+IMPORTANT:
+When dataset changes, submit the form immediately.
+The Flask backend then loads the NEW CSV and rebuilds
+the columns/target for that dataset.
+*/
+
+function changeDataset(){
+
+    const target =
+        document.getElementById("target_column");
+
+    if(target)
+        target.disabled = true;
+
+    document.getElementById(
+        "configForm"
+    ).submit();
+}
+
+
+/*
+When target changes, submit again so that all model
+results are recalculated for the new target.
+*/
+
+function changeTarget(){
+
+    document.getElementById(
+        "configForm"
+    ).submit();
+}
+
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function(){
+        showPage(0);
+    }
+);
+
+</script>
+
+</body>
+</html>
+```
