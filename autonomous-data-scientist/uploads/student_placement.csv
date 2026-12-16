@@ -1,0 +1,21 @@
+StudentID,Gender,Department,Internship,ProjectType,StudyHours,CGPA,Communication,Backlogs,Placement
+S001,Male,CSE,Yes,AI,6,8.7,Good,0,Placed
+S002,Female,ECE,No,IoT,4,7.2,Average,1,Not Placed
+S003,Male,AIML,Yes,ML,7,9.1,Excellent,0,Placed
+S004,Female,EEE,No,Power,3,6.8,Average,2,Not Placed
+S005,Male,CSE,Yes,Web,5,8.2,Good,0,Placed
+S006,Female,AIML,Yes,ML,6,8.9,Excellent,0,Placed
+S007,Male,MECH,No,CAD,2,6.5,Poor,3,Not Placed
+S008,Female,CSE,Yes,Web,5,8.0,Good,1,Placed
+S009,Male,ECE,No,Embedded,3,7.0,Average,2,Not Placed
+S010,Female,AIML,Yes,AI,8,9.3,Excellent,0,Placed
+S011,Male,CSE,Yes,Cybersecurity,6,8.5,Good,0,Placed
+S012,Female,EEE,No,Power,3,6.9,Average,1,Not Placed
+S013,Male,AIML,Yes,ML,7,9.0,Excellent,0,Placed
+S014,Female,MECH,No,CAD,2,6.4,Poor,3,Not Placed
+S015,Male,CSE,Yes,Web,5,8.1,Good,0,Placed
+S016,Female,ECE,Yes,IoT,5,7.9,Good,1,Placed
+S017,Male,EEE,No,Power,3,6.7,Average,2,Not Placed
+S018,Female,AIML,Yes,AI,7,9.2,Excellent,0,Placed
+S019,Male,CSE,Yes,AI,6,8.6,Good,0,Placed
+S020,Female,MECH,No,CAD,2,6.6,Poor,2,Not Placed
