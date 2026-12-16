@@ -41,18 +41,14 @@ from xgboost import (
     XGBRegressor
 )
 
-
 # =========================================================
 # FLASK APP
 # =========================================================
 
 app = Flask(__name__)
 
-UPLOAD_FOLDER = os.path.join(
-    os.getcwd(),
-    "uploads"
-)
-
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 
@@ -61,12 +57,7 @@ app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 # =========================================================
 
 def get_datasets():
-
-    os.makedirs(
-        UPLOAD_FOLDER,
-        exist_ok=True
-    )
-
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     return sorted([
         file
         for file in os.listdir(UPLOAD_FOLDER)
@@ -75,36 +66,30 @@ def get_datasets():
 
 
 def load_dataset(filename):
-
     if not filename:
         return None
 
-    filename = os.path.basename(
-        filename
-    )
-
-    file_path = os.path.join(
-        UPLOAD_FOLDER,
-        filename
-    )
+    filename = os.path.basename(filename)
+    file_path = os.path.join(UPLOAD_FOLDER, filename)
 
     if not os.path.isfile(file_path):
+        print(f"Dataset file not found: {file_path}")
         return None
 
-    try:
+    for encoding in ("utf-8", "latin-1"):
+        try:
+            df = pd.read_csv(file_path, encoding=encoding)
+            if df is not None and not df.empty:
+                return df
+        except UnicodeDecodeError:
+            continue
+        except Exception as e:
+            print(f"Dataset loading error ({filename}, {encoding}):", e)
+            traceback.print_exc()
+            return None
 
-        return pd.read_csv(
-            file_path
-        )
-
-    except Exception as e:
-
-        print(
-            "Dataset loading error:",
-            e
-        )
-
-        return None
+    print(f"Dataset loading error: could not decode or parse {file_path}")
+    return None
 
 
 # =========================================================
@@ -112,37 +97,16 @@ def load_dataset(filename):
 # =========================================================
 
 def detect_target(df):
-
-    if (
-        df is None
-        or df.empty
-        or len(df.columns) == 0
-    ):
+    if df is None or df.empty or len(df.columns) == 0:
         return None
 
     common_targets = [
-        "target",
-        "label",
-        "class",
-        "output",
-        "result",
-        "outcome",
-        "y",
-        "price",
-        "salary",
-        "grade",
-        "status"
+        "target", "label", "class", "output", "result",
+        "outcome", "y", "price", "salary", "grade", "status"
     ]
 
     for column in df.columns:
-
-        if (
-            str(column)
-            .strip()
-            .lower()
-            in common_targets
-        ):
-
+        if str(column).strip().lower() in common_targets:
             return column
 
     return df.columns[-1]
@@ -153,27 +117,17 @@ def detect_target(df):
 # =========================================================
 
 def detect_problem_type(y):
-
     if y is None:
         return "Unknown"
 
     y = y.dropna()
-
     if len(y) == 0:
         return "Unknown"
 
-    if (
-        y.dtype == "object"
-        or str(y.dtype) == "category"
-        or y.dtype == bool
-    ):
-
+    if y.dtype == "object" or str(y.dtype) == "category" or y.dtype == bool:
         return "Classification"
 
-    unique_values = y.nunique()
-
-    if unique_values <= 10:
-
+    if y.nunique() <= 10:
         return "Classification"
 
     return "Regression"
@@ -184,7 +138,6 @@ def detect_problem_type(y):
 # =========================================================
 
 def get_dataset_info(df):
-
     return {
         "rows": int(df.shape[0]),
         "columns": int(df.shape[1]),
@@ -200,57 +153,32 @@ def get_dataset_info(df):
 # =========================================================
 
 def make_preprocessor(X):
-
-    numerical_columns = (
-        X.select_dtypes(
-            include=["number"]
-        ).columns.tolist()
-    )
-
-    categorical_columns = (
-        X.select_dtypes(
-            exclude=["number"]
-        ).columns.tolist()
-    )
-
+    numerical_columns = X.select_dtypes(include=["number"]).columns.tolist()
+    categorical_columns = X.select_dtypes(exclude=["number"]).columns.tolist()
     transformers = []
 
     if numerical_columns:
-
-        transformers.append(
-            (
-                "numerical",
-                Pipeline([
-                    ("imputer", SimpleImputer(strategy="median")),
-                    ("scaler", StandardScaler())
-                ]),
-                numerical_columns
-            )
-        )
+        transformers.append((
+            "numerical",
+            Pipeline([
+                ("imputer", SimpleImputer(strategy="median")),
+                ("scaler", StandardScaler())
+            ]),
+            numerical_columns
+        ))
 
     if categorical_columns:
+        transformers.append((
+            "categorical",
+            Pipeline([
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
+            ]),
+            categorical_columns
+        ))
 
-        transformers.append(
-            (
-                "categorical",
-                Pipeline([
-                    ("imputer", SimpleImputer(strategy="most_frequent")),
-                    ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
-                ]),
-                categorical_columns
-            )
-        )
-
-    preprocessor = ColumnTransformer(
-        transformers=transformers,
-        remainder="drop"
-    )
-
-    return (
-        numerical_columns,
-        categorical_columns,
-        preprocessor
-    )
+    preprocessor = ColumnTransformer(transformers=transformers, remainder="drop")
+    return numerical_columns, categorical_columns, preprocessor
 
 
 # =========================================================
@@ -258,31 +186,21 @@ def make_preprocessor(X):
 # =========================================================
 
 def train_models(df, target, problem_type):
-
     data = df.dropna(subset=[target]).copy()
-
     if len(data) < 5:
         raise ValueError("Dataset must contain at least 5 valid rows.")
 
     X = data.drop(columns=[target])
     y = data[target]
-
     if X.shape[1] == 0:
         raise ValueError("No feature columns available.")
 
-    (
-        numerical_columns,
-        categorical_columns,
-        preprocessor
-    ) = make_preprocessor(X)
-
+    _, _, preprocessor = make_preprocessor(X)
     results = {}
 
     if problem_type == "Classification":
-
         encoder = LabelEncoder()
         y_encoded = encoder.fit_transform(y.astype(str))
-
         if len(np.unique(y_encoded)) < 2:
             raise ValueError("Classification requires at least two classes.")
 
@@ -313,7 +231,6 @@ def train_models(df, target, problem_type):
         }
 
     elif problem_type == "Regression":
-
         y_numeric = pd.to_numeric(y, errors="coerce")
         valid = y_numeric.notna()
         X = X.loc[valid]
@@ -348,9 +265,7 @@ def train_models(df, target, problem_type):
         raise ValueError("Unable to determine problem type.")
 
     for model_name, model in models.items():
-
         try:
-
             pipeline = Pipeline([
                 ("preprocessor", preprocessor),
                 ("model", model)
@@ -367,7 +282,6 @@ def train_models(df, target, problem_type):
             }
 
             print(f"{model_name} completed.")
-
         except Exception as e:
             print(f"{model_name} failed:", e)
 
@@ -382,12 +296,10 @@ def train_models(df, target, problem_type):
 # =========================================================
 
 def evaluate_models(results, problem_type):
-
     evaluation = []
     detailed_results = {}
 
     for model_name, result in results.items():
-
         y_true = result.get("y_test")
         predictions = result.get("predictions")
 
@@ -395,7 +307,6 @@ def evaluate_models(results, problem_type):
             continue
 
         if problem_type == "Classification":
-
             accuracy = accuracy_score(y_true, predictions)
             precision = precision_score(y_true, predictions, average="weighted", zero_division=0)
             recall = recall_score(y_true, predictions, average="weighted", zero_division=0)
@@ -419,7 +330,6 @@ def evaluate_models(results, problem_type):
             })
 
         elif problem_type == "Regression":
-
             mae = mean_absolute_error(y_true, predictions)
             mse = mean_squared_error(y_true, predictions)
             rmse = np.sqrt(mse)
@@ -466,21 +376,13 @@ def evaluate_models(results, problem_type):
 # =========================================================
 
 def run_experiments(df, target, problem_type):
-
     data = df.dropna(subset=[target]).copy()
     X = data.drop(columns=[target])
     y = data[target]
-
-    (
-        numerical_columns,
-        categorical_columns,
-        preprocessor
-    ) = make_preprocessor(X)
-
+    _, _, preprocessor = make_preprocessor(X)
     results = []
 
     if problem_type == "Classification":
-
         encoder = LabelEncoder()
         y = encoder.fit_transform(y.astype(str))
 
@@ -496,7 +398,6 @@ def run_experiments(df, target, problem_type):
         )
 
         for trees in [50, 100, 150, 200]:
-
             pipeline = Pipeline([
                 ("preprocessor", preprocessor),
                 ("model", RandomForestClassifier(n_estimators=trees, random_state=42, n_jobs=1))
@@ -517,7 +418,6 @@ def run_experiments(df, target, problem_type):
         best = max(results, key=lambda x: x["F1 Score"])
 
     else:
-
         y = pd.to_numeric(y, errors="coerce")
         valid = y.notna()
         X = X.loc[valid]
@@ -531,7 +431,6 @@ def run_experiments(df, target, problem_type):
         )
 
         for trees in [50, 100, 150, 200]:
-
             pipeline = Pipeline([
                 ("preprocessor", preprocessor),
                 ("model", RandomForestRegressor(n_estimators=trees, random_state=42, n_jobs=1))
@@ -560,7 +459,6 @@ def run_experiments(df, target, problem_type):
 # =========================================================
 
 def failure_analysis(results, evaluation, best_model, problem_type):
-
     result = results.get(best_model)
 
     if not result:
@@ -576,7 +474,6 @@ def failure_analysis(results, evaluation, best_model, problem_type):
     predictions = np.asarray(result["predictions"])
 
     if problem_type == "Classification":
-
         incorrect = int(np.sum(y_true != predictions))
         total = len(y_true)
         error_rate = incorrect / total * 100 if total > 0 else 0
@@ -620,7 +517,6 @@ def failure_analysis(results, evaluation, best_model, problem_type):
 # =========================================================
 
 def empty_context(datasets=None):
-
     return {
         "datasets": datasets or [],
         "selected_dataset": None,
@@ -648,7 +544,6 @@ def empty_context(datasets=None):
 
 @app.route("/", methods=["GET", "POST"])
 def dashboard():
-
     datasets = get_datasets()
 
     if not datasets:
@@ -721,7 +616,6 @@ def dashboard():
     error_message = None
 
     try:
-
         print("\n" + "=" * 60)
         print(f"DATASET: {selected_dataset}")
         print(f"TARGET: {target_column}")
